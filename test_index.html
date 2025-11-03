@@ -1,0 +1,113 @@
+<header>
+  <h1>Carpool Application Smoke Test</h1>
+  <p>Quickly verify backend and frontend integration status.</p>
+</header>
+<main>
+  <section aria-live="polite" aria-atomic="true" id="status-section">
+    <h2>System Status</h2>
+    <p id="status-message">Checking backend connectivity...</p>
+  </section>
+  <section>
+    <h2>Run Smoke Tests</h2>
+    <button id="run-tests-btn" type="button" aria-describedby="status-message">Run Tests</button>
+  </section>
+  <section id="results-section" hidden>
+    <h2>Test Results</h2>
+    <ul id="results-list" aria-live="polite" aria-relevant="additions"></ul>
+  </section>
+</main>
+<footer>
+  <small>© 2024 Carpool App - Smoke Test Utility</small>
+</footer>
+<script>
+  const statusMessage = document.getElementById('status-message');
+  const runTestsBtn = document.getElementById('run-tests-btn');
+  const resultsSection = document.getElementById('results-section');
+  const resultsList = document.getElementById('results-list');
+
+  async function checkBackendHealth() {
+    try {
+      const response = await fetch('/api/health');
+      if (!response.ok) throw new Error('Non-OK response');
+      const data = await response.json();
+      if (data.status === 'ok') {
+        statusMessage.textContent = 'Backend is reachable and healthy.';
+        runTestsBtn.disabled = false;
+      } else {
+        statusMessage.textContent = 'Backend responded but reported unhealthy status.';
+        runTestsBtn.disabled = true;
+      }
+    } catch (error) {
+      statusMessage.textContent = 'Unable to reach backend. Please check server status.';
+      runTestsBtn.disabled = true;
+    }
+  }
+
+  async function runSmokeTests() {
+    runTestsBtn.disabled = true;
+    resultsList.innerHTML = '';
+    resultsSection.hidden = false;
+    statusMessage.textContent = 'Running smoke tests...';
+
+    const tests = [
+      {
+        name: 'User Registration Endpoint',
+        endpoint: '/api/users/register',
+        method: 'POST',
+        payload: { username: 'smoketestuser', password: 'Test1234!' },
+      },
+      {
+        name: 'Ride Search Endpoint',
+        endpoint: '/api/rides/search?from=NYC&to=Boston',
+        method: 'GET',
+      },
+      {
+        name: 'Authentication Endpoint',
+        endpoint: '/api/auth/login',
+        method: 'POST',
+        payload: { username: 'smoketestuser', password: 'Test1234!' },
+      },
+    ];
+
+    for (const test of tests) {
+      const li = document.createElement('li');
+      li.textContent = `${test.name}: Running...`;
+      resultsList.appendChild(li);
+
+      try {
+        let response;
+        if (test.method === 'POST') {
+          response = await fetch(test.endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(test.payload),
+          });
+        } else {
+          response = await fetch(test.endpoint);
+        }
+
+        if (response.ok) {
+          li.textContent = `${test.name}: Passed`;
+          li.style.color = 'green';
+        } else {
+          li.textContent = `${test.name}: Failed (Status ${response.status})`;
+          li.style.color = 'red';
+        }
+      } catch (error) {
+        li.textContent = `${test.name}: Failed (Network error)`;
+        li.style.color = 'red';
+      }
+    }
+
+    statusMessage.textContent = 'Smoke tests completed.';
+    runTestsBtn.disabled = false;
+  }
+
+  runTestsBtn.addEventListener('click', runSmokeTests);
+
+  // Initial health check on page load
+  window.addEventListener('load', () => {
+    runTestsBtn.disabled = true;
+    checkBackendHealth();
+  });
+</script>
